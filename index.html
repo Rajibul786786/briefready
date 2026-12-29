@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BriefReady — Quote-Locked Project Brief Review</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --ink: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --accent: #2563eb;
+      --accent-dark: #1d4ed8;
+      --ok-bg: #dcfce7;
+      --ok-ink: #166534;
+      --warn-bg: #fef3c7;
+      --warn-ink: #92400e;
+      --miss-bg: #fee2e2;
+      --miss-ink: #991b1b;
+      --conflict-bg: #f3e8ff;
+      --conflict-ink: #6b21a8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.5;
+    }
+    #runtimeErrorBanner {
+      display: none;
+      background: #fee2e2;
+      color: #991b1b;
+      border-bottom: 1px solid #fca5a5;
+      padding: 10px 18px;
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+    header {
+      background: var(--ink);
+      color: #fff;
+      padding: 16px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    header h1 { margin: 0; font-size: 1.3rem; letter-spacing: -0.02em; }
+    header p { margin: 2px 0 0; font-size: 0.85rem; color: #cbd5e1; }
+    .audit-pill {
+      background: #064e3b;
+      color: #6ee7b7;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      border: 1px solid #10b981;
+    }
+    .presets {
+      max-width: 1320px;
+      margin: 14px auto 0;
+      padding: 0 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .presets span { font-size: 0.82rem; font-weight: 600; color: var(--muted); }
+    .container {
+      max-width: 1320px;
+      margin: 14px auto 40px;
+      padding: 0 16px;
+      display: grid;
+      grid-template-columns: 1fr 1.2fr;
+      gap: 20px;
+    }
+    @media (max-width: 960px) { .container { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+    }
+    h2 { margin: 0 0 10px; font-size: 1rem; }
+    textarea {
+      width: 100%;
+      min-height: 145px;
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 0.94rem;
+      resize: vertical;
+    }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 8px 13px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-dark); }
+    .btn-secondary { background: #e2e8f0; color: var(--ink); }
+    .btn-secondary:hover { background: #cbd5e1; }
+    .btn-chip {
+      background: #fff;
+      color: var(--ink);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 0.78rem;
+    }
+    .btn-chip:hover, .btn-chip.active { border-color: var(--accent); color: var(--accent); }
+    .highlight-box {
+      margin-top: 12px;
+      padding: 12px;
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+      background: #f8fafc;
+      white-space: pre-wrap;
+      font-size: 0.92rem;
+      min-height: 80px;
+    }
+    mark.confirmed { background: var(--ok-bg); color: var(--ok-ink); padding: 1px 4px; border-radius: 4px; }
+    mark.unclear { background: var(--warn-bg); color: var(--warn-ink); padding: 1px 4px; border-radius: 4px; }
+    .legend { display: flex; gap: 14px; font-size: 0.78rem; margin-top: 8px; color: var(--muted); flex-wrap: wrap; }
+    .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 14px; flex-wrap: wrap; }
+    .tab {
+      background: transparent;
+      color: var(--muted);
+      border-bottom: 2px solid transparent;
+      border-radius: 0;
+      padding: 8px 12px;
+    }
+    .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .badge.confirmed { background: var(--ok-bg); color: var(--ok-ink); }
+    .badge.unclear { background: var(--warn-bg); color: var(--warn-ink); }
+    .badge.missing { background: var(--miss-bg); color: var(--miss-ink); }
+    .badge.conflict { background: var(--conflict-bg); color: var(--conflict-ink); }
+    .triage-item {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+    }
+    .triage-item blockquote {
+      margin: 6px 0 0;
+      padding-left: 10px;
+      border-left: 3px solid var(--border);
+      color: var(--muted);
+      font-size: 0.86rem;
+      font-style: italic;
+    }
+    .field-grid { display: grid; gap: 10px; }
+    label { font-size: 0.79rem; font-weight: 600; color: var(--muted); display: block; margin-bottom: 3px; }
+    input[type="text"] {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.89rem;
+      font-family: inherit;
+    }
+    .checklist-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+    .status-msg { font-size: 0.8rem; color: var(--ok-ink); font-weight: 600; }
+    .status-msg.warn { color: var(--warn-ink); }
+    .conflict-banner {
+      background: var(--conflict-bg);
+      color: var(--conflict-ink);
+      border: 1px solid #d8b4fe;
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      font-size: 0.88rem;
+    }
+    .diff-log {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      font-size: 0.85rem;
+    }
+  </style>
+</head>
+<body>
+  <div id="runtimeErrorBanner" role="alert"></div>
+
+  <header>
+    <div>
+      <h1>BriefReady</h1>
+      <p>Quote-locked project brief review — zero silent assumptions, unresolved fields marked <strong>To be confirmed</strong>.</p>
+    </div>
+    <div id="groundingBadge" class="audit-pill">Grounding Audit: —</div>
+  </header>
+
+  <div class="presets">
+    <span>Try Edge-Case Preset:</span>
+    <button type="button" class="btn-chip" data-preset="vague">Vague Request</button>
+    <button type="button" class="btn-chip" data-preset="conflict">Contradictory Scope</button>
+    <button type="button" class="btn-chip" data-preset="hinglish">Hinglish / WhatsApp</button>
+    <button type="button" class="btn-chip" data-preset="emptyScope">Zero-Scope Ping</button>
+    <button type="button" class="btn-chip" data-preset="detailed">Detailed Spec</button>
+  </div>
+
+  <main class="container">
+    <!-- Left Pane -->
+    <section class="card">
+      <h2>1. Original Client Request</h2>
+      <textarea id="rawInput" placeholder="Paste the client's email, WhatsApp, or chat message here..."></textarea>
+      <div class="btn-row">
+        <button type="button" id="btnAnalyze" class="btn-primary">Generate Brief Review</button>
+        <button type="button" id="btnClear" class="btn-secondary">Clear</button>
+      </div>
+
+      <h2 style="margin-top:18px;">Original Wording (Quote-Highlighted)</h2>
+      <div id="highlightedOriginal" class="highlight-box">Your original request will appear here with Confirmed and Unclear phrases highlighted verbatim.</div>
+      <div class="legend">
+        <span><mark class="confirmed">Confirmed phrase</mark></span>
+        <span><mark class="unclear">Unclear / vague term</mark></span>
+      </div>
+    </section>
+
+    <!-- Right Pane -->
+    <section class="card">
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab active" data-tab="brief">Brief & Checklist</button>
+        <button type="button" class="tab" data-tab="triage">Triage Ledger</button>
+        <button type="button" class="tab" data-tab="questions">Client Questions</button>
+        <button type="button" class="tab" data-tab="reply">Apply Client Reply</button>
+      </div>
+
+      <div id="panel-brief" class="panel active">
+        <div id="conflictSlot"></div>
+        <div class="field-grid" id="briefFields"></div>
+        <h2 style="margin-top:16px;">Deliverables Checklist</h2>
+        <div id="checklistContainer"></div>
+        <div class="btn-row">
+          <button type="button" id="btnCopyBrief" class="btn-primary">Copy Brief & Checklist</button>
+          <button type="button" id="btnDownloadMd" class="btn-secondary">Download .md</button>
+          <button type="button" id="btnSaveDraft" class="btn-secondary">Save Local Draft</button>
+          <span id="copyBriefStatus" class="status-msg"></span>
+        </div>
+      </div>
+
+      <div id="panel-triage" class="panel">
+        <div id="triageContainer">Run a review to see Confirmed, Unclear, Missing, and Conflict items with exact quotes.</div>
+      </div>
+
+      <div id="panel-questions" class="panel">
+        <p style="font-size:0.86rem;color:var(--muted);margin-top:0;">Prioritized by blocker impact (scope & conflicts first), ready to edit and paste into WhatsApp or email:</p>
+        <textarea id="questionsBox" style="min-height:220px;"></textarea>
+        <div class="btn-row">
+          <button type="button" id="btnCopyQuestions" class="btn-primary">Copy Client Questions</button>
+          <span id="copyQStatus" class="status-msg"></span>
+        </div>
+      </div>
+
+      <div id="panel-reply" class="panel">
+        <p style="font-size:0.86rem;color:var(--muted);margin-top:0;">Paste the client's reply to your questions to automatically resolve <strong>To be confirmed</strong> fields and log the exact changes:</p>
+        <textarea id="replyInput" placeholder="Example: Target launch is by 15 January 2027. We'll send the logo and copy on Friday. Budget is ₹30,000. Done when mobile view and contact form are tested."></textarea>
+        <div class="btn-row">
+          <button type="button" id="btnApplyReply" class="btn-primary">Merge Reply & Update Brief</button>
+          <span id="replyStatus" class="status-msg"></span>
+        </div>
+        <div id="diffLog" class="diff-log" style="display:none;"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const PRESETS = {
+        vague: "Hey, we need a modern website quickly for our bakery. It should be simple and clean, with a home page, menu page, and contact form. We'll share the logo later. Budget is around ₹25,000.",
+        conflict: "Keep it super simple, just a single one-page landing page for now. Also add a user dashboard, login, admin panel, blog, and payment gateway. Need it ASAP—maybe next week.",
+        hinglish: "Bhai ek simple aur modern website bana do jaldi for my gym. Home page aur contact form chahiye. Budget 15000 INR. Photos baad mein bhej dunga.",
+        emptyScope: "Hi! Can you build something cool for our business? Let's discuss soon.",
+        detailed: "Build a 3-page website (home page, pricing page, contact form) by January 20, 2027. Budget is ₹45,000. We will provide final copy and logo by January 5, 2027. Done when mobile responsiveness and form email testing pass sign-off."
+      };
+
+      const VAGUE_TERMS = [
+        "modern", "simple", "clean", "nice", "professional", "minimal", "cool",
+        "quickly", "quick", "asap", "soon", "urgent", "fast", "jaldi",
+        "good", "better", "user-friendly", "responsive", "affordable", "cheap",
+        "basic", "premium", "sleek", "attractive", "dynamic", "something"
+      ];
+
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, function (m) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m];
+        });
+      }
+
+      function escapeRegExp(str) {
+        return String(str).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      }
+
+      function showStatus(elId, text, isWarn) {
+        const el = document.getElementById(elId);
+        if (!el) return;
+        el.textContent = text;
+        el.className = isWarn ? "status-msg warn" : "status-msg";
+        clearTimeout(el._timer);
+        el._timer = setTimeout(function () {
+          el.textContent = "";
+        }, 2500);
+      }
+
+      function showRuntimeError(message) {
+        const banner = document.getElementById("runtimeErrorBanner");
+        if (!banner) return;
+        banner.style.display = "block";
+        banner.textContent = "Runtime diagnostic: " + message;
+      }
+
+      function switchTab(name, btn) {
+        document.querySelectorAll(".tab").forEach(function (t) { t.classList.remove("active"); });
+        document.querySelectorAll(".panel").forEach(function (p) { p.classList.remove("active"); });
+        if (btn) btn.classList.add("active");
+        const panel = document.getElementById("panel-" + name);
+        if (panel) panel.classList.add("active");
+      }
+
+      function findMatch(text, regex) {
+        const m = text.match(regex);
+        return m ? m[0].trim() : null;
+      }
+
+      function loadPreset(key) {
+        if (!Object.prototype.hasOwnProperty.call(PRESETS, key)) return;
+        document.getElementById("rawInput").value = PRESETS[key];
+        document.getElementById("diffLog").style.display = "none";
+        document.querySelectorAll(".btn-chip").forEach(function (chip) {
+          chip.classList.toggle("active", chip.dataset.preset === key);
+        });
+        analyzeRequest();
+      }
+
+      function clearAll() {
+        document.getElementById("rawInput").value = "";
+        document.getElementById("replyInput").value = "";
+        document.getElementById("highlightedOriginal").textContent = "Your original request will appear here with Confirmed and Unclear phrases highlighted verbatim.";
+        document.getElementById("triageContainer").innerHTML = "";
+        document.getElementById("briefFields").innerHTML = "";
+        document.getElementById("checklistContainer").innerHTML = "";
+        document.getElementById("conflictSlot").innerHTML = "";
+        document.getElementById("questionsBox").value = "";
+        document.getElementById("diffLog").style.display = "none";
+        document.getElementById("groundingBadge").textContent = "Grounding Audit: —";
+        document.querySelectorAll(".btn-chip").forEach(function (chip) { chip.classList.remove("active"); });
+        try {
+          localStorage.removeItem("briefready_draft");
+        } catch (_) {}
+      }
+
+      function analyzeRequest() {
+        const raw = document.getElementById("rawInput").value.trim();
+        if (!raw) {
+          showStatus("copyBriefStatus", "Paste a project request first.", true);
+          return;
+        }
+
+        const triage = [];
+        const confirmedQuotes = [];
+        const unclearQuotes = [];
+        const questions = [];
+
+        // 0. Contradiction / Scope Conflict Check
+        const claimsSimple = findMatch(raw, /[^.!?\n]*\b(one[- ]page|single[- ]page|just a landing page|super simple|very simple)\b[^.!?\n]*/i);
+        const complexFeature = findMatch(raw, /[^.!?\n]*\b(dashboard|payment gateway|admin panel|user login|login|blog|checkout)\b[^.!?\n]*/i);
+        const hasConflict = Boolean(claimsSimple && complexFeature);
+        if (hasConflict) {
+          triage.push({
+            status: "conflict",
+            category: "Scope Conflict Detected",
+            detail: "Message asks for a minimal/one-page build while also requesting complex multi-view features.",
+            quote: '"' + claimsSimple + '" vs "' + complexFeature + '"'
+          });
+          questions.push("Your request mentions both a simple/one-page build and complex features (e.g., dashboard/login/payments). Which scope is priority for v1?");
+        }
+
+        // 1. Deliverables / Pages
+        const pageMatches = raw.match(/\b(\d+\s*[- ]?pages?|home page|about page|pricing page|menu page|contact page|contact form|landing page|one[- ]page|blog|dashboard|portfolio|checkout|payment gateway|login|admin panel)\b/gi);
+        const uniquePages = pageMatches ? Array.from(new Set(pageMatches.map(function (s) { return s.toLowerCase(); }))) : [];
+        if (uniquePages.length) {
+          const quote = findMatch(raw, new RegExp("[^.!?\\n]*" + escapeRegExp(uniquePages[0]) + "[^.!?\\n]*", "i"));
+          triage.push({ status: "confirmed", category: "Pages / Deliverables", detail: uniquePages.join(", "), quote: quote });
+          confirmedQuotes.push.apply(confirmedQuotes, uniquePages);
+        } else {
+          triage.push({ status: "missing", category: "Pages / Deliverables", detail: "Exact pages, screens, or deliverables are not specified.", quote: null });
+          questions.push("Which exact pages, screens, or deliverables should be included in scope?");
+        }
+
+        // 2. Deadline / Timeline
+        const dateMatch = findMatch(raw, /\b(by\s+[A-Z][a-z]+\s+\d{1,2}(?:,?\s+\d{4})?|\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*(?:\s+\d{4})?|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?|next\s+(?:week|month)|this\s+friday|in\s+\d+\s+(?:days?|weeks?|months?))\b/i);
+        const vagueTime = findMatch(raw, /\b(quickly|quick|asap|soon|urgent|fast|jaldi)\b/i);
+        if (dateMatch) {
+          triage.push({ status: "confirmed", category: "Deadline / Timeline", detail: dateMatch, quote: dateMatch });
+          confirmedQuotes.push(dateMatch);
+        } else if (vagueTime) {
+          triage.push({ status: "unclear", category: "Deadline / Timeline", detail: 'Vague timing term: "' + vagueTime + '"', quote: vagueTime });
+          unclearQuotes.push(vagueTime);
+          questions.push('You mentioned "' + vagueTime + '" — what is your exact target launch or delivery date?');
+        } else {
+          triage.push({ status: "missing", category: "Deadline / Timeline", detail: "No deadline or milestone date stated.", quote: null });
+          questions.push("What is the target deadline or launch date for this project?");
+        }
+
+        // 3. Budget
+        const budgetMatch = findMatch(raw, /(?:₹|\$|USD|INR)\s?[\d,]+(?:\.\d{1,2})?|[\d,]+\s?(?:INR|USD|rs|rupees)/i);
+        if (budgetMatch) {
+          triage.push({ status: "confirmed", category: "Budget", detail: budgetMatch, quote: budgetMatch });
+          confirmedQuotes.push(budgetMatch);
+        } else {
+          triage.push({ status: "missing", category: "Budget", detail: "Budget range is not mentioned.", quote: null });
+          questions.push("Do you have an approved budget range for this work?");
+        }
+
+        // 4. Content & Assets Responsibility
+        const contentMatch = findMatch(raw, /[^.!?\n]*(?:we(?:'|’)?ll|will|i(?:'|’)?ll)?\s*(?:share|send|provide|bhej\s+dunga)[^.!?\n]*(?:logo|content|copy|images|photos|text|brand)[^.!?\n]*|[^.!?\n]*(?:logo|content|copy|images|photos|text|brand)[^.!?\n]*(?:baad\s+mein|later|share|send|provide|bhej\s+dunga)[^.!?\n]*/i);
+        if (contentMatch) {
+          const isVagueTiming = /\b(later|baad mein)\b/i.test(contentMatch);
+          triage.push({
+            status: isVagueTiming ? "unclear" : "confirmed",
+            category: "Content & Assets",
+            detail: isVagueTiming ? "Client will send assets, but timing is vague." : "Client indicated asset handoff.",
+            quote: contentMatch
+          });
+          (isVagueTiming ? unclearQuotes : confirmedQuotes).push(contentMatch);
+          if (isVagueTiming) {
+            questions.push("When can you share the final logo, text copy, and images so we stay on schedule?");
+          }
+        } else {
+          triage.push({ status: "missing", category: "Content & Assets", detail: "Unclear who will provide copy, images, and brand assets.", quote: null });
+          questions.push("Who will provide the final text copy, images, and branding assets (and by when)?");
+        }
+
+        // 5. Definition of Done / Acceptance
+        const doneMatch = findMatch(raw, /[^.!?\n]*(accept|sign[- ]?off|done when|success means|launch criteria|tested)[^.!?\n]*/i);
+        if (doneMatch) {
+          triage.push({ status: "confirmed", category: "Definition of Done", detail: doneMatch, quote: doneMatch });
+          confirmedQuotes.push(doneMatch);
+        } else {
+          triage.push({ status: "missing", category: "Definition of Done", detail: "No acceptance criteria or sign-off rule provided.", quote: null });
+          questions.push("What defines completion/sign-off (e.g., mobile responsiveness, form testing, staging approval)?");
+        }
+
+        // 6. Vague Style / Quality Terms
+        const foundVague = Array.from(new Set(VAGUE_TERMS.filter(function (t) {
+          return new RegExp("\\b" + escapeRegExp(t) + "\\b", "i").test(raw);
+        })));
+        const styleVague = foundVague.filter(function (t) {
+          return ["quickly", "quick", "asap", "soon", "urgent", "fast", "jaldi"].indexOf(t) === -1;
+        });
+        if (styleVague.length) {
+          triage.push({
+            status: "unclear",
+            category: "Vague Style / Scope Terms",
+            detail: "Subjective terms need reference examples: " + styleVague.join(", "),
+            quote: styleVague[0]
+          });
+          unclearQuotes.push.apply(unclearQuotes, styleVague);
+          questions.push('You used terms like "' + styleVague.join('", "') + '". Could you share 1–2 reference links showing the style you want?');
+        }
+
+        // Grounding Verification Score
+        const cited = triage.filter(function (t) { return t.status === "confirmed" || t.status === "unclear"; });
+        const verified = cited.filter(function (t) { return t.quote && raw.toLowerCase().indexOf(t.quote.toLowerCase()) !== -1; });
+        const pct = cited.length ? Math.round((verified.length / cited.length) * 100) : 100;
+        document.getElementById("groundingBadge").textContent = "Grounding Audit: " + verified.length + "/" + cited.length + " Verified (" + pct + "%)";
+
+        // Highlighted Original (safe text-node / token rendering without re-escaping HTML tags)
+        const rawLower = raw.toLowerCase();
+        const spans = [];
+        Array.from(new Set(confirmedQuotes)).forEach(function (q) {
+          if (!q) return;
+          const idx = rawLower.indexOf(q.toLowerCase());
+          if (idx !== -1) spans.push({ start: idx, end: idx + q.length, cls: "confirmed" });
+        });
+        Array.from(new Set(unclearQuotes)).forEach(function (q) {
+          if (!q) return;
+          const re = new RegExp("\\b" + escapeRegExp(q) + "\\b", "gi");
+          let m;
+          while ((m = re.exec(raw)) !== null) {
+            spans.push({ start: m.index, end: m.index + m[0].length, cls: "unclear" });
+          }
+        });
+        spans.sort(function (a, b) { return a.start - b.start || (b.end - b.start) - (a.end - a.start); });
+
+        const frag = document.createDocumentFragment();
+        let cursor = 0;
+        spans.forEach(function (s) {
+          if (s.start < cursor) return;
+          if (s.start > cursor) frag.appendChild(document.createTextNode(raw.slice(cursor, s.start)));
+          const mark = document.createElement("mark");
+          mark.className = s.cls;
+          mark.textContent = raw.slice(s.start, s.end);
+          frag.appendChild(mark);
+          cursor = s.end;
+        });
+        if (cursor < raw.length) frag.appendChild(document.createTextNode(raw.slice(cursor)));
+        const highlightBox = document.getElementById("highlightedOriginal");
+        highlightBox.innerHTML = "";
+        highlightBox.appendChild(frag);
+
+        // Conflict Banner
+        document.getElementById("conflictSlot").innerHTML = hasConflict
+          ? '<div class="conflict-banner"><strong>Scope Conflict Flagged:</strong> Request says <em>"' + escapeHtml(claimsSimple) + '"</em> but also asks for <em>"' + escapeHtml(complexFeature) + '"</em>. Resolve before quoting.</div>'
+          : "";
+
+        // Triage Ledger
+        document.getElementById("triageContainer").innerHTML = triage.map(function (item) {
+          return (
+            '<div class="triage-item">' +
+              '<span class="badge ' + item.status + '">' + item.status + "</span>" +
+              '<strong style="margin-left:6px;">' + escapeHtml(item.category) + "</strong>" +
+              '<div style="margin-top:4px;font-size:0.89rem;">' + escapeHtml(item.detail) + "</div>" +
+              (item.quote ? "<blockquote>" + escapeHtml(item.quote) + "</blockquote>" : "") +
+            "</div>"
+          );
+        }).join("");
+
+        // Editable Brief Fields
+        const briefData = [
+          { id: "b_summary", label: "Project Summary (Grounded)", val: uniquePages.length ? "Build requested scope: " + uniquePages.join(", ") : "To be confirmed" },
+          { id: "b_pages", label: "Confirmed Deliverables / Pages", val: uniquePages.length ? uniquePages.join(", ") : "To be confirmed" },
+          { id: "b_deadline", label: "Target Deadline", val: dateMatch || "To be confirmed" },
+          { id: "b_budget", label: "Budget", val: budgetMatch || "To be confirmed" },
+          { id: "b_content", label: "Content & Asset Owner", val: contentMatch ? (/\b(later|baad mein)\b/i.test(contentMatch) ? "Client (exact handoff date: To be confirmed)" : "Client — confirmed in message") : "To be confirmed" },
+          { id: "b_done", label: "Definition of Done / Acceptance", val: doneMatch || "To be confirmed" }
+        ];
+        document.getElementById("briefFields").innerHTML = briefData.map(function (f) {
+          return '<div><label for="' + f.id + '">' + escapeHtml(f.label) + '</label><input type="text" id="' + f.id + '" value="' + escapeHtml(f.val) + '" /></div>';
+        }).join("");
+
+        // Checklist
+        const checklistItems = uniquePages.length
+          ? uniquePages.map(function (p) { return "Deliver " + p; })
+          : ["Deliver core scope (To be confirmed)"];
+        checklistItems.push("Confirm content, logo & asset handoff (To be confirmed)");
+        checklistItems.push("Confirm target launch date & sign-off criteria (To be confirmed)");
+        document.getElementById("checklistContainer").innerHTML = checklistItems.map(function (item, i) {
+          return '<div class="checklist-row"><input type="checkbox" id="chk_' + i + '" /><input type="text" id="chk_txt_' + i + '" value="' + escapeHtml(item) + '" /></div>';
+        }).join("");
+
+        // Prioritized Questions
+        const numberedQs = questions.map(function (q, i) { return (i + 1) + ". " + q; }).join("\n");
+        document.getElementById("questionsBox").value =
+          "Hi! Before we start, could you clarify a few quick details so our scope stays aligned?\n\n" + numberedQs;
+      }
+
+      function applyClientReply() {
+        const reply = document.getElementById("replyInput").value.trim();
+        if (!reply) {
+          showStatus("replyStatus", "Paste the client's reply first.", true);
+          return;
+        }
+        const rawInput = document.getElementById("rawInput");
+        const before = {};
+        document.querySelectorAll("#briefFields input").forEach(function (inp) { before[inp.id] = inp.value; });
+
+        rawInput.value = (rawInput.value.trim() ? rawInput.value.trim() + "\n\n" : "") + "[Client Reply]: " + reply;
+        analyzeRequest();
+
+        const changes = [];
+        document.querySelectorAll("#briefFields input").forEach(function (inp) {
+          if (before[inp.id] !== inp.value) {
+            const lbl = document.querySelector('label[for="' + inp.id + '"]').textContent;
+            changes.push("<li><strong>" + escapeHtml(lbl) + ":</strong> <s>" + escapeHtml(before[inp.id] || "") + "</s> → " + escapeHtml(inp.value) + "</li>");
+          }
+        });
+
+        const diffEl = document.getElementById("diffLog");
+        diffEl.style.display = "block";
+        diffEl.innerHTML = changes.length
+          ? '<strong>Updated Fields (' + changes.length + '):</strong><ul style="margin:6px 0 0;padding-left:18px;">' + changes.join("") + "</ul>"
+          : "No new structured fields resolved from that reply—all unresolved fields remain <strong>To be confirmed</strong>.";
+        showStatus("replyStatus", "Reply merged!", false);
+      }
+
+      function buildMarkdownBrief() {
+        const lines = ["# BriefReady — Draft Project Brief", ""];
+        document.querySelectorAll("#briefFields input").forEach(function (inp) {
+          const lbl = document.querySelector('label[for="' + inp.id + '"]').textContent;
+          lines.push("- **" + lbl + ":** " + inp.value);
+        });
+        lines.push("", "## Deliverables Checklist");
+        document.querySelectorAll("#checklistContainer .checklist-row").forEach(function (row) {
+          const checked = row.querySelector('input[type="checkbox"]').checked ? "x" : " ";
+          const text = row.querySelector('input[type="text"]').value;
+          lines.push("- [" + checked + "] " + text);
+        });
+        lines.push("", "## Client Questions", document.getElementById("questionsBox").value);
+        lines.push("", "## Original Request", "> " + document.getElementById("rawInput").value.trim().replace(/\n/g, "\n> "));
+        return lines.join("\n");
+      }
+
+      function copyTextSafe(text, statusId) {
+        const onSuccess = function () { showStatus(statusId, "Copied!", false); };
+        const fallback = function () {
+          try {
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand("copy");
+            document.body.removeChild(ta);
+            onSuccess();
+          } catch (_) {
+            showStatus(statusId, "Copy blocked by browser.", true);
+          }
+        };
+        if (navigator.clipboard && window.isSecureContext) {
+          navigator.clipboard.writeText(text).then(onSuccess).catch(fallback);
+        } else {
+          fallback();
+        }
+      }
+
+      function copyBrief() {
+        copyTextSafe(buildMarkdownBrief(), "copyBriefStatus");
+      }
+
+      function copyQuestions() {
+        copyTextSafe(document.getElementById("questionsBox").value, "copyQStatus");
+      }
+
+      function downloadMarkdown() {
+        const blob = new Blob([buildMarkdownBrief()], { type: "text/markdown;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "briefready-draft-brief.md";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      }
+
+      function saveDraft() {
+        try {
+          localStorage.setItem("briefready_draft", document.getElementById("rawInput").value);
+          showStatus("copyBriefStatus", "Draft saved locally.", false);
+        } catch (_) {
+          showStatus("copyBriefStatus", "Storage unavailable.", true);
+        }
+      }
+
+      function bindEvents() {
+        document.querySelectorAll(".btn-chip").forEach(function (chip) {
+          chip.addEventListener("click", function () { loadPreset(chip.dataset.preset); });
+        });
+        document.querySelectorAll(".tab").forEach(function (tab) {
+          tab.addEventListener("click", function () { switchTab(tab.dataset.tab, tab); });
+        });
+        document.getElementById("btnAnalyze").addEventListener("click", analyzeRequest);
+        document.getElementById("btnClear").addEventListener("click", clearAll);
+        document.getElementById("btnCopyBrief").addEventListener("click", copyBrief);
+        document.getElementById("btnDownloadMd").addEventListener("click", downloadMarkdown);
+        document.getElementById("btnSaveDraft").addEventListener("click", saveDraft);
+        document.getElementById("btnCopyQuestions").addEventListener("click", copyQuestions);
+        document.getElementById("btnApplyReply").addEventListener("click", applyClientReply);
+      }
+
+      window.addEventListener("error", function (e) {
+        showRuntimeError((e.message || "Unknown script error") + (e.lineno ? " (line " + e.lineno + ")" : ""));
+      });
+
+      window.addEventListener("DOMContentLoaded", function () {
+        try {
+          bindEvents();
+          let saved = null;
+          try { saved = localStorage.getItem("briefready_draft"); } catch (_) {}
+          if (saved) {
+            document.getElementById("rawInput").value = saved;
+            analyzeRequest();
+          } else {
+            loadPreset("vague");
+          }
+        } catch (err) {
+          showRuntimeError(err && err.message ? err.message : String(err));
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
